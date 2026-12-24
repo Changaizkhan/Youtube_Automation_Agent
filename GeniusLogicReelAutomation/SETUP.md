@@ -1,4 +1,4 @@
-# Bitsnlogic Content Agent
+# Geniuslogic Content Agent
 
 This is the Instagram content agent from the reel, rebuilt for your YouTube Shorts channel.
 It runs every morning by itself. It finds outliers, writes and fact-checks a script, builds
