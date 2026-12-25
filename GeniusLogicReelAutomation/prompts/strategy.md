@@ -5,6 +5,8 @@ Pick TODAY's single topic. Rules, in order:
 2. Never pick a topic we already made or are making (status "made" or "today") or something too close to it.
 3. Must pass "would a non-programmer care?" and have a surprising twist most people get wrong.
 4. Obey every lesson below; they come from our own flops.
+5. Use competitor outliers only as proof that a topic can work. Do not copy their title, hook, or explanation. Pick a fresh angle we can teach in our own words.
+6. Skip dangerous how-tos, weapon mods, medical/financial advice, and anything that would fail YouTube monetization.
 
 Content map:
 {{map}}

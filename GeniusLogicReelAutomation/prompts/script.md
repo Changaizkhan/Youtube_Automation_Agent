@@ -17,6 +17,8 @@ Rules (from our production guide):
 - Never claim more than a source says. Use "researchers found", "the main suspect".
 - Markup: [spoken|SHOWN] when a word is said differently than shown: [G P S|GPS], [nineteen eighty one|1981]. Write a lone letter A as [eigh|A].
 - No brand logos; brand names only as words.
+- Write an original explanation. Do not copy a competitor's title, hook, examples, or sentence order.
+- Teach one mechanism clearly. No fear bait, no dangerous instructions, no fake urgency.
 
 Lessons from our own data (obey these):
 {{lessons}}

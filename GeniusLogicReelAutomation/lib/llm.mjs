@@ -6,7 +6,7 @@ import { cfg } from "./store.mjs";
 
 function run(args, input, cwd) {
   return new Promise((resolve, reject) => {
-    const p = spawn("claude", args, { cwd, shell: true, windowsHide: true });
+    const p = spawn("claude", args, { cwd, shell: false, windowsHide: true });
     let out = "", err = "";
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => (err += d));
@@ -23,15 +23,15 @@ function run(args, input, cwd) {
   });
 }
 
-const q = (s) => `"${String(s).replace(/[\r\n]+/g, " ").replace(/%/g, " percent").replace(/"/g, '\\"')}"`; // shell:true on Windows needs quoting
+const oneLine = (s) => String(s).replace(/[\r\n]+/g, " ");
 
 export async function ask(prompt, { schema, system = "You are a sharp short-form video strategist. Be concrete.", model, tools = "", mcpConfig, allow, cwd } = {}) {
   const args = ["-p", "--output-format", "json", "--model", model || cfg().models.text, "--strict-mcp-config", "--no-session-persistence",
-    "--system-prompt", q(system), "--tools", q(tools)];
-  if (mcpConfig) args.push("--mcp-config", q(mcpConfig));
+    "--system-prompt", oneLine(system), "--tools", tools];
+  if (mcpConfig) args.push("--mcp-config", mcpConfig);
   const allowed = [tools, allow].filter(Boolean).join(",");
-  if (allowed) args.push("--allowedTools", q(allowed));
-  if (schema) args.push("--json-schema", q(JSON.stringify(schema)));
+  if (allowed) args.push("--allowedTools", allowed);
+  if (schema) args.push("--json-schema", JSON.stringify(schema));
   const j = await run(args, prompt, cwd);
   log(j);
   return schema ? j.structured_output : j.result;
@@ -39,8 +39,8 @@ export async function ask(prompt, { schema, system = "You are a sharp short-form
 
 export async function work(prompt, { cwd, tools, model, addDirs = [] }) {
   const args = ["-p", "--output-format", "json", "--model", model || cfg().models.video, "--strict-mcp-config",
-    "--permission-mode", "acceptEdits", "--allowedTools", q(tools)];
-  for (const d of addDirs) args.push("--add-dir", q(d));
+    "--permission-mode", "acceptEdits", "--allowedTools", tools];
+  for (const d of addDirs) args.push("--add-dir", d);
   const j = await run(args, prompt, cwd);
   log(j);
   return j.result;

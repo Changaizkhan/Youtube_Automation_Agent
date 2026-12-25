@@ -1,12 +1,12 @@
 {
- "channel": "Bitsnlogic",
- "myChannel": "@AmanKumar-kz1rn",
+ "channel": "Genius Vision",
+ "myChannel": "",
  "niche": "hidden reasons behind everyday technology, explained simply for non-programmers",
  "audience": "curious people 16-35 who use tech daily but are not engineers",
 
  "research": {
-  "mode": "browser",
-  "_mode": "browser = Claude opens YouTube in Chrome and reads the pages (no key). api = YouTube Data API (needs YT_API_KEY).",
+  "mode": "auto",
+  "_mode": "auto = YouTube Data API when YT_API_KEY is set, otherwise Chrome. api = official API only. browser = Chrome only.",
   "showBrowser": false,
   "_showBrowser": "true = you see the Chrome window while it researches",
   "_note": "Channels to always check. Leave empty and the agent discovers channels from the searches (saved in data/discovered-channels.json).",

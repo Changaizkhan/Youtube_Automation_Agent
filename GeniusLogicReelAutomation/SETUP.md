@@ -1,4 +1,4 @@
-# Geniuslogic Content Agent
+# Genius Vision Content Agent
 
 This is the Instagram content agent from the reel, rebuilt for your YouTube Shorts channel.
 It runs every morning by itself. It finds outliers, writes and fact-checks a script, builds
@@ -14,7 +14,7 @@ days later it judges the video and learns from it.
 | 2 | Hook | Works out how each outlier starts and saves a reusable hook to `data/hook-bank.json` | – |
 | 3 | Strategy | Looks at the content map, lessons and outliers, then picks today's topic (proven but not made yet) | – |
 | 4 | Script | Writes a 12-16 line loop script around a hook that already won, following your production guide | – |
-| 5 | Fact check | Web-searches every claim. A major flag sends the script back for a rewrite (up to 2 times) | – |
+| 5 | Fact check | Web-searches every claim. A major flag sends the script back for a rewrite (up to 2 times). Then a policy review blocks copied or repetitive scripts | – |
 | 6 | Style | Rotates box-world, neon and chapters so the analytics can compare looks | – |
 | 7 | Video | Claude Code builds `eNN` in tech-shorts: voice, music, scenes, contact sheet | – |
 | 8 | Frame check | A fresh Claude looks at the contact sheet, fixes broken scenes, then renders the MP4 | – |
@@ -33,12 +33,12 @@ days later it judges the video and learns from it.
    - Credentials → **API key**, which goes into `.env` as `YT_API_KEY`
    - OAuth consent screen: External, add yourself as a **test user**
    - Credentials → **OAuth client ID → Desktop app**, which gives `YT_CLIENT_ID` and `YT_CLIENT_SECRET`
-   - then run `node agent.mjs login` and sign in with the Bitsnlogic account
+   - then run `node agent.mjs login` and sign in with the Genius Vision account
 3. **Telegram (optional)**: message @BotFather, send `/newbot`, and put the token in `.env`.
    Send your bot any message, then run `node agent.mjs telegram-id` and put the ID in `.env`.
    Without Telegram, approve with `node agent.mjs approve e41`.
 4. **Niche channels (optional)**: `config.json` → `research.channels` for channels it should always check, and `research.searches` for what it searches. Channels it discovers go into `data/discovered-channels.json`. Set `"keep": false` on one to drop it. Set `research.showBrowser: true` to watch it browse.
-5. **Schedule**: `node agent.mjs schedule` adds two Windows tasks: the daily run at 06:00 and a tick every 30 minutes. The PC has to be on (or asleep with wake timers allowed).
+5. **Schedule**: `node agent.mjs schedule` adds the daily run at 06:00 and a tick every 30 minutes (Windows Task Scheduler, or cron on Linux). The PC has to be on.
 
 ## Commands
 
@@ -67,4 +67,5 @@ All prompts are in `prompts/*.md`, so you can edit them without touching code.
 - **TikTok** Content Posting API: until the app passes TikTok's audit, posts are private only. This isn't built yet.
 - **YouTube has no DMs**, so "DM the guide to everyone who comments" becomes a reply that contains the guide link.
 - The video agent takes about 20-40 minutes and uses the most Claude usage (Opus). The text agents use Sonnet and cost cents.
+- Research prefers the official YouTube Data API when `YT_API_KEY` is set. Keep human approval on, and keep `reply.autoPost` false until you have reviewed drafts.
 - Replies are **drafted, not posted**, until you set `reply.autoPost: true`.

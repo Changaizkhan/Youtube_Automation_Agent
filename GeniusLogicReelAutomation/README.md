@@ -1,6 +1,6 @@
 <div align="center">
 
-![Geniuslogic Content Agent](assets/banner.svg)
+![Genius Vision Content Agent](assets/banner.svg)
 
 <br/>
 
@@ -20,12 +20,12 @@
 
 ## Overview
 
-**Geniuslogic Content Agent** is an end-to-end, autonomous YouTube Shorts / Reel creation pipeline.
+**Genius Vision Content Agent** is an end-to-end, autonomous YouTube Shorts / Reel creation pipeline.
 Every morning it finds viral outlier Shorts in your niche, extracts winning hooks, picks a proven topic, writes and fact-checks a loop script, renders and visually inspects the video via a companion `tech-shorts` engine, sends it to your phone for one-tap approval, schedules the YouTube upload, drafts/posts comment replies, and evaluates performance 3 days later to continuously improve future videos.
 
 > **Full Setup Manual:** See [`WORKFLOW_SETUP_GUIDE.pdf`](WORKFLOW_SETUP_GUIDE.pdf) or [`SETUP.md`](SETUP.md) for step-by-step instructions.
 
-**Maintained by:** Mahad Changaiz Khan &nbsp;|&nbsp; **Phone:** +92 304 6596969
+**Maintained by:** Genius Vision &nbsp;|&nbsp; **Phone:** +92 304 6596969 &nbsp;|&nbsp; **Email:** mahadchangaizkhan@gmail.com
 
 ---
 
@@ -97,7 +97,7 @@ flowchart TD
 | 2 | **Hooks** | Breaks down how each outlier opens and saves reusable hooks to `data/hook-bank.json`. | Claude Code CLI |
 | 3 | **Strategy** | Inspects `data/content-map.json`, `data/lessons.json`, and outliers to pick today's topic. | Claude Code CLI |
 | 4 | **Script** | Writes a 12–16 line loop script (170–210 words) around a proven hook. | Claude Code CLI |
-| 5 | **Fact Check** | Web-searches every claim; major issues send the script back for up to 2 rewrites. | Claude Code CLI |
+| 5 | **Fact Check** | Web-searches every claim; major issues send the script back for up to 2 rewrites. Then a policy review blocks copied, repetitive, or non-advertiser-friendly scripts. | Claude Code CLI |
 | 6 | **Style** | Rotates `box-world`, `box-world neon`, and `box-world chapters` for A/B analytics. | `config.json` |
 | 7 | **Video** | Invokes Claude Code in `../tech-shorts` to generate voice, music, scenes, and a contact sheet. | `../tech-shorts` |
 | 8 | **Frame Check** | Uses a fresh Claude session to inspect the contact sheet, repair broken scenes, and render the MP4. | `../tech-shorts` |
@@ -149,7 +149,7 @@ Edit `.env` with your optional credentials (never commit `.env` or `data/`):
 | `node agent.mjs step <name>` | Re-run a single stage (`research`, `script`, `video`, `framecheck`, `cover`, `publish`, etc.) |
 | `node agent.mjs approve <eNN>` | Approve an episode locally without Telegram |
 | `node agent.mjs tick` | Publish approved videos, process replies, and run 3-day analytics |
-| `node agent.mjs schedule` | Register Windows Task Scheduler jobs (`06:00` daily run + 30-min `tick`) |
+| `node agent.mjs schedule` | Register the daily `06:00` run and 30-min `tick` (Windows Task Scheduler or Linux cron) |
 
 ---
 
@@ -198,6 +198,7 @@ Edit `.env` with your optional credentials (never commit `.env` or `data/`):
 
 | | |
 |---|---|
-| **Name** | Mahad Changaiz Khan |
+| **Name** | Genius Vision |
 | **Phone** | +92 304 6596969 |
+| **Email** | mahadchangaizkhan@gmail.com |
 | **GitHub** | [Changaizkhan/Youtube_Automation_Agent](https://github.com/Changaizkhan/Youtube_Automation_Agent) |

@@ -29,11 +29,40 @@ async function get(path, params, auth = false) {
 }
 
 // ---------- public research ----------
+function channelInfo(c) {
+  const custom = c.snippet?.customUrl || "";
+  return {
+    id: c.id,
+    title: c.snippet.title,
+    handle: custom ? (custom.startsWith("@") ? custom : "@" + custom) : "",
+    uploads: c.contentDetails.relatedPlaylists.uploads,
+    subs: +c.statistics?.subscriberCount || 0,
+  };
+}
+
 export async function channelByHandle(handle) {
   const j = await get("/channels", { part: "snippet,contentDetails,statistics", forHandle: handle.replace(/^@/, "") });
   const c = j.items?.[0];
   if (!c) throw new Error("channel not found: " + handle);
-  return { id: c.id, title: c.snippet.title, uploads: c.contentDetails.relatedPlaylists.uploads, subs: +c.statistics.subscriberCount };
+  return channelInfo(c);
+}
+
+export async function channelById(id) {
+  const j = await get("/channels", { part: "snippet,contentDetails,statistics", id });
+  const c = j.items?.[0];
+  if (!c) throw new Error("channel not found: " + id);
+  return channelInfo(c);
+}
+
+// Official search. videoDuration=short is under 4 minutes, then we keep Shorts-length uploads.
+export async function searchShorts(q, n = 12) {
+  const j = await get("/search", { part: "snippet", type: "video", videoDuration: "short", maxResults: Math.min(n, 25), q, safeSearch: "strict" });
+  return (j.items || []).map((i) => ({
+    id: i.id.videoId,
+    title: i.snippet.title,
+    channelId: i.snippet.channelId,
+    channel: i.snippet.channelTitle,
+  })).filter((v) => v.id);
 }
 
 const secs = (iso) => { const m = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/) || []; return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0); };
@@ -69,7 +98,8 @@ export async function login() {
       if (c) { srv.close(); resolve(c); }
     }).listen(port);
     console.log("Opening Google sign-in in your browser...\n" + url);
-    exec(`start "" "${url}"`);
+    const open = process.platform === "win32" ? `start "" "${url}"` : process.platform === "darwin" ? `open "${url}"` : `xdg-open "${url}"`;
+    exec(open);
   });
   const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", body: new URLSearchParams({ code, client_id: id,
     client_secret: secret, redirect_uri: redirect, grant_type: "authorization_code" }) });

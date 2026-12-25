@@ -80,6 +80,9 @@ export function serve(port = 4777) {
   }).listen(port, "127.0.0.1", () => {
     const url = `http://127.0.0.1:${port}`;
     console.log(`Dashboard: ${url}  (Ctrl+C to stop)`);
-    if (!process.env.NO_OPEN) exec(`start "" "${url}"`);
+    if (!process.env.NO_OPEN) {
+      const open = process.platform === "win32" ? `start "" "${url}"` : process.platform === "darwin" ? `open "${url}"` : `xdg-open "${url}"`;
+      exec(open);
+    }
   });
 }

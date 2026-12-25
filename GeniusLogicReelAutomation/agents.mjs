@@ -1,4 +1,4 @@
-// The 12 agents from the reel, adapted to Bitsnlogic (YouTube Shorts, code-drawn "box world" videos).
+// The 12 agents from the reel, adapted to Genius Vision (YouTube Shorts, code-drawn "box world" videos).
 // Each agent reads/writes the shared JSON store, so any step can be re-run on its own.
 import { readFileSync, existsSync, writeFileSync, statSync, mkdirSync, readdirSync, copyFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -17,25 +17,86 @@ const words = (lines) => lines.join(" ").replace(/\[([^|\]]+)\|[^\]]+\]/g, "$1")
 const shown = (lines) => lines.map((l, i) => `${i}: ${l}`).join("\n");
 
 // 1. RESEARCH: last N uploads of each niche channel -> outliers (views >= multiple x that channel's median)
-// mode "browser": Claude opens YouTube in Chrome and reads the numbers off the pages (no API key needed).
-// mode "api": YouTube Data API (needs YT_API_KEY).
+// mode "auto": official YouTube Data API when YT_API_KEY is set, otherwise Chrome.
+// mode "api": YouTube Data API only. mode "browser": Claude reads YouTube in Chrome.
 export async function research(s) {
+  const c = cfg().research, mode = c.mode || "auto";
+  if (mode === "browser") return researchBrowser(s);
+  if (yt.hasKey()) return researchApi(s);
+  if (mode === "api") { s.note("research: no YT_API_KEY, skipped (strategy will use the content map only)"); s.outliers = []; return; }
+  s.note("research: no YT_API_KEY, falling back to Chrome");
+  return researchBrowser(s);
+}
+
+async function scanChannel(handleOrId, c, byId = false) {
+  const ch = byId ? await yt.channelById(handleOrId) : await yt.channelByHandle(handleOrId);
+  let vids = await yt.lastUploads(ch.uploads, c.lastN);
+  if (c.shortsOnly) vids = vids.filter((v) => v.seconds <= c.maxSeconds);
+  const norm = median(vids.map((v) => v.views)) || 1;
+  const outliers = vids.filter((v) => v.views >= norm * c.outlierMultiple).map((v) => ({
+    ...v, channel: ch.title, channelNormal: norm, multiple: +(v.views / norm).toFixed(1),
+    url: `https://www.youtube.com/shorts/${v.id}`,
+  }));
+  return { ch, vids, outliers, median: norm, handle: ch.handle || handleOrId };
+}
+
+async function researchApi(s) {
   const c = cfg().research;
-  if ((c.mode || "browser") === "browser") return researchBrowser(s);
-  if (!yt.hasKey()) { s.note("research: no YT_API_KEY, skipped (strategy will use the content map only)"); s.outliers = []; return; }
-  const found = [];
-  for (const h of c.channels.filter((x) => !x.includes("REPLACE"))) {
+  const found = [], checked = [];
+  const discovered = readJSON(discoveredPath(), []);
+  const handles = [...new Set([
+    ...c.channels.filter((x) => !x.includes("REPLACE")),
+    ...discovered.filter((d) => d.keep !== false).map((d) => d.handle),
+  ])];
+  s.note(`research: YouTube Data API (${handles.length} channels, ${(c.searches || []).length} searches)`);
+
+  if (cfg().myChannel) {
     try {
-      const ch = await yt.channelByHandle(h);
-      let vids = await yt.lastUploads(ch.uploads, c.lastN);
-      if (c.shortsOnly) vids = vids.filter((v) => v.seconds <= c.maxSeconds);
-      const norm = median(vids.map((v) => v.views)) || 1;
-      for (const v of vids) if (v.views >= norm * c.outlierMultiple) found.push({ ...v, channel: ch.title, multiple: +(v.views / norm).toFixed(1) });
-      s.note(`research: ${ch.title}: ${vids.length} videos, normal ${norm.toLocaleString()} views`);
+      const own = await scanChannel(cfg().myChannel, c);
+      writeJSON(channelStatsPath(), { date: s.date, median: own.median, shorts: own.vids.map((v) => ({
+        title: v.title, views: v.views, url: `https://www.youtube.com/shorts/${v.id}`, multiple: +(v.views / (own.median || 1)).toFixed(2),
+      })) });
+      s.note(`research: our channel: ${own.vids.length} Shorts, normal ${own.median.toLocaleString()} views`);
+    } catch (e) { s.note(`research: our channel failed: ${e.message}`); }
+  }
+
+  for (const h of handles) {
+    try {
+      const r = await scanChannel(h, c);
+      found.push(...r.outliers);
+      checked.push({ handle: r.handle, shortsSeen: r.vids.length, median: r.median });
+      s.note(`research: ${r.ch.title}: ${r.vids.length} videos, normal ${r.median.toLocaleString()} views`);
     } catch (e) { s.note(`research: ${h} failed: ${e.message}`); }
   }
-  s.outliers = found.sort((a, b) => b.multiple - a.multiple).slice(0, 12);
-  s.note(`research: ${s.outliers.length} outliers: ` + s.outliers.slice(0, 4).map((o) => `"${o.title}" ${o.multiple}x`).join(", "));
+
+  const seen = new Set(handles.map((h) => String(h).toLowerCase()));
+  const fresh = [];
+  for (const q of c.searches || []) {
+    if (fresh.length >= (c.maxDiscover || 0)) break;
+    try {
+      for (const hit of await yt.searchShorts(q, 12)) {
+        if (fresh.length >= c.maxDiscover) break;
+        if (!hit.channelId || seen.has(hit.channelId.toLowerCase())) continue;
+        try {
+          const r = await scanChannel(hit.channelId, c, true);
+          const key = (r.handle || hit.channelId).toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(hit.channelId.toLowerCase()); seen.add(key);
+          found.push(...r.outliers);
+          checked.push({ handle: r.handle || hit.channel, shortsSeen: r.vids.length, median: r.median });
+          fresh.push({ handle: r.handle || hit.channel, why: `search: ${q}`, found: s.date });
+          s.note(`research: discovered ${r.ch.title}: ${r.vids.length} videos, normal ${r.median.toLocaleString()} views`);
+        } catch (e) { s.note(`research: discover ${hit.channel} failed: ${e.message}`); }
+      }
+    } catch (e) { s.note(`research: search "${q}" failed: ${e.message}`); }
+  }
+  for (const d of fresh) if (!discovered.some((x) => String(x.handle).toLowerCase() === String(d.handle).toLowerCase())) discovered.push(d);
+  writeJSON(discoveredPath(), discovered);
+
+  s.channelsChecked = checked;
+  s.outliers = found.sort((a, b) => b.multiple - a.multiple).slice(0, 15);
+  s.note(`research: ${s.outliers.length} outliers, ${fresh.length} channels discovered. Top: ` +
+    s.outliers.slice(0, 3).map((o) => `"${o.title}" ${o.multiple}x`).join(", "));
 }
 
 const discoveredPath = () => join(DATA, "discovered-channels.json");
@@ -131,15 +192,18 @@ export async function strategy(s) {
 }
 
 // 4 + 5. SCRIPT -> FACT CHECK loop (a flagged claim sends it back for a rewrite)
-export async function script(s, feedback = "") {
+export async function script(s, feedback = "", kind = "fact") {
   const bank = hookBank.get();
   const hook = feedback && s.script ? { hook: s.script.hook, type: s.script.hookType }
     : bank.length ? [...bank].sort((a, b) => (b.multiple || 0) - (a.multiple || 0))[Math.floor(Math.random() * Math.min(5, bank.length))]
     : { hook: "You do this every day. So why does nobody know how it works?", type: "Question" };
   const c = cfg().script;
+  const revision = !feedback ? "" : kind === "policy"
+    ? `\nREVISION. Here is the last draft:\n${shown(s.script.lines)}\n\nThe policy reviewer blocked this video. Keep the same topic, but rewrite any line, hook, or title needed to make it original, educational, and monetizable. Do not copy competitor wording. Do not add new unsupported facts. Stay within ${c.maxWords} words.\n${feedback}`
+    : `\nREVISION. Here is the last draft:\n${shown(s.script.lines)}\n\nThe fact checker flagged these. Change ONLY the flagged lines, using the suggested wording or softer wording the source supports (or cut the claim). Keep every other line, the slug and the title exactly the same. Do not add new facts. The whole script must stay within ${c.maxWords} words (it is ${words(s.script.lines)} now), so make fixed lines shorter, not longer.\n${feedback}`;
   const r = await ask(prompt("script", { channel: cfg().channel, topic: s.topic.topic, angle: s.topic.angle, twist: s.topic.twist,
     hook: hook.hook, hookType: hook.type, ...c, lessons: lessons.get().map((l) => "- " + l.lesson).join("\n") || "(none yet)",
-    feedback: feedback ? `\nREVISION. Here is the last draft:\n${shown(s.script.lines)}\n\nThe fact checker flagged these. Change ONLY the flagged lines, using the suggested wording or softer wording the source supports (or cut the claim). Keep every other line, the slug and the title exactly the same. Do not add new facts. The whole script must stay within ${c.maxWords} words (it is ${words(s.script.lines)} now), so make fixed lines shorter, not longer.\n${feedback}` : "" }), {
+    feedback: revision }), {
     schema: { type: "object", required: ["slug", "title", "lines"], properties: { slug: { type: "string", description: "kebab-case, 2-3 words" },
       title: { type: "string", description: "the question the video answers" }, lines: { type: "array", items: { type: "string" } } } } });
   s.script = { ...r, hook: hook.hook, hookType: hook.type };
@@ -157,12 +221,44 @@ export async function factcheck(s) {
     s.factcheck = r;
     const major = r.flags.filter((f) => f.severity === "major");
     if (r.flags.length && !major.length) s.note(`factcheck: ${r.flags.length} minor nitpick(s) only: ${r.flags.map((f) => f.problem).join(" | ").slice(0, 200)}`);
-    if (!major.length) return s.note(`factcheck: passed (${r.sources.length} sources)`);
+    if (!major.length) {
+      s.note(`factcheck: passed (${r.sources.length} sources)`);
+      const policy = await reviewPolicy(s);
+      if (policy.pass) return;
+      const problems = policy.problems?.length ? policy.problems : [{ problem: "Policy review failed", fix: "Rewrite the script so it is original, educational, and not repetitive" }];
+      s.note(`policy: ${problems.map((p) => p.problem).join(" | ").slice(0, 300)}`);
+      if (round >= cfg().script.maxRewrites) throw new Error("policy still failing after rewrites; check data/runs/" + s.date + ".json");
+      await script(s, problems.map((p) => `- ${p.problem} -> use: ${p.fix}`).join("\n"), "policy");
+      continue;
+    }
     r.flags = major;
     s.note(`factcheck: ${r.flags.length} claim(s) flagged: ${r.flags.map((f) => f.problem).join(" | ").slice(0, 300)}`);
     if (round >= cfg().script.maxRewrites) throw new Error("factcheck still failing after rewrites; check data/runs/" + s.date + ".json");
     await script(s, r.flags.map((f) => `- "${f.line}": ${f.problem} -> use: ${f.fix}`).join("\n"));
   }
+}
+
+async function reviewPolicy(s) {
+  const copied = (s.outliers || []).some((o) => o.title && s.script.title && o.title.trim().toLowerCase() === s.script.title.trim().toLowerCase());
+  if (copied) {
+    s.policy = { pass: false, problems: [{ problem: "Title copies a competitor outlier", fix: "Write a new title that teaches the same topic in our own words" }] };
+    return s.policy;
+  }
+  const r = await ask(prompt("policy", {
+    niche: cfg().niche, topic: s.topic?.topic || "", title: s.script.title, script: shown(s.script.lines),
+    outliers: (s.outliers || []).map((o) => o.title).join(" | ") || "(none)",
+    recent: posted.get().slice(-8).map((p) => `${p.title} | ${p.topic} | ${p.hook}`).join("\n") || "(none)",
+  }), {
+    system: "You are a strict YouTube monetization and spam-policy reviewer. Protect the channel from reused, repetitive, or misleading videos.",
+    schema: { type: "object", required: ["pass", "problems"], properties: {
+      pass: { type: "boolean" },
+      problems: { type: "array", items: { type: "object", required: ["problem", "fix"], properties: { problem: { type: "string" }, fix: { type: "string" } } } },
+    } },
+  });
+  if (!r.pass && !r.problems?.length) r.problems = [{ problem: "Policy review failed", fix: "Rewrite the script so it is original, educational, and not repetitive" }];
+  s.policy = r;
+  if (r.pass) s.note("policy: passed");
+  return r;
 }
 
 // 6. STYLE: rotate the looks so the analytics agent can compare them later
@@ -174,9 +270,12 @@ export function style(s) {
 
 // 7. VIDEO: register the episode, then Claude Code builds it in tech-shorts exactly like e01-e40
 export async function video(s) {
+  if (s.policy?.pass !== true) throw new Error("policy check failed; rewrite the script before building the video");
+  if (!existsSync(P())) throw new Error("Video engine folder missing: " + P() + " (set video.project in config.json)");
   const S = readJSON(scriptsPath(), {});
   if (!s.episode) {
-    const n = Math.max(...Object.keys(S).map((k) => +k.slice(1))) + 1;
+    const nums = Object.keys(S).map((k) => +k.slice(1)).filter((n) => n > 0);
+    const n = (nums.length ? Math.max(...nums) : 0) + 1;
     s.episode = "e" + String(n).padStart(2, "0");
   }
   S[s.episode] = { slug: s.script.slug, title: s.script.title, lines: s.script.lines };
@@ -233,7 +332,7 @@ export async function approval(s) {
   if (!cfg().publish.requireApproval) return (s.approved = true);
   if (!s.asked) {
     await tg.askApproval(s.episode, { video: s.videoFile, cover: s.coverFile,
-      text: `Today's Short is ready: ${s.meta.title}\nPosts at ${cfg().publish.postTime}. Approve?\n\nHook: ${s.script.lines[0]}\nFact check: ${s.factcheck && !s.factcheck.flags.some((f) => f.severity === "major") ? `passed (${s.factcheck.sources.length} sources)` : "see log"}` });
+      text: `Today's Short is ready: ${s.meta.title}\nPosts at ${cfg().publish.postTime}. Approve?\n\nHook: ${s.script.lines[0]}\nFact check: ${s.factcheck && !s.factcheck.flags.some((f) => f.severity === "major") ? `passed (${s.factcheck.sources.length} sources)` : "see log"}\nPolicy: ${s.policy?.pass ? "passed" : "see log"}` });
     s.asked = true; s.save();
   }
   const v = await tg.checkApproval(s.episode);
@@ -255,6 +354,8 @@ export function nextPostTime() {
   return d.toISOString();
 }
 export async function publish(s) {
+  if (!s.policy?.pass) throw new Error("publish blocked: policy check did not pass");
+  if (!s.approved && cfg().publish.requireApproval) throw new Error("publish blocked: waiting for approval");
   const at = nextPostTime();
   if (cfg().publish.platforms.includes("youtube") && !yt.hasOAuth()) {
     // No YouTube login yet: hand-upload pack (video + paste-ready metadata) instead of failing.

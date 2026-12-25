@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Bitsnlogic content agent. Usage:
+// Genius Vision content agent. Usage:
 //   node agent.mjs run              daily pipeline (6 AM task): research -> ... -> asks you to approve
 //   node agent.mjs tick             every 30 min: approval -> publish, replies, analytics
 //   node agent.mjs step <name>      run one agent on today's run (research hooks strategy script factcheck style video framecheck cover approval publish)
@@ -99,10 +99,23 @@ switch (cmd) {
   }
   case "schedule": {
     const node = process.execPath, here = resolve(ROOT, "agent.mjs");
-    const mk = (name, sched, sub) => execFileSync("schtasks", ["/Create", "/F", "/TN", name, "/TR", `cmd /c cd /d "${ROOT}" && "${node}" "${here}" ${sub} >> "${ROOT}\\data\\agent.log" 2>&1`, ...sched], { stdio: "inherit" });
-    mk("Bitsnlogic Agent Daily", ["/SC", "DAILY", "/ST", "06:00"], "run");
-    mk("Bitsnlogic Agent Tick", ["/SC", "MINUTE", "/MO", "30"], "tick");
-    console.log("Scheduled: daily run at 06:00, tick every 30 min. Log: data/agent.log. Remove with: schtasks /Delete /TN \"Bitsnlogic Agent Daily\" /F");
+    if (process.platform === "win32") {
+      const mk = (name, sched, sub) => execFileSync("schtasks", ["/Create", "/F", "/TN", name, "/TR", `cmd /c cd /d "${ROOT}" && "${node}" "${here}" ${sub} >> "${ROOT}\\data\\agent.log" 2>&1`, ...sched], { stdio: "inherit" });
+      mk("Genius Vision Agent Daily", ["/SC", "DAILY", "/ST", "06:00"], "run");
+      mk("Genius Vision Agent Tick", ["/SC", "MINUTE", "/MO", "30"], "tick");
+      console.log("Scheduled: daily run at 06:00, tick every 30 min. Log: data/agent.log. Remove with: schtasks /Delete /TN \"Genius Vision Agent Daily\" /F");
+    } else {
+      const mark = "# genius-vision-agent";
+      const jobs = [
+        `0 6 * * * cd "${ROOT}" && "${node}" "${here}" run >> "${ROOT}/data/agent.log" 2>&1 ${mark}`,
+        `*/30 * * * * cd "${ROOT}" && "${node}" "${here}" tick >> "${ROOT}/data/agent.log" 2>&1 ${mark}`,
+      ];
+      let prev = "";
+      try { prev = execFileSync("crontab", ["-l"], { encoding: "utf8" }); } catch { prev = ""; }
+      const kept = prev.split(/\r?\n/).filter((l) => l && !l.includes(mark));
+      execFileSync("crontab", ["-"], { input: [...kept, ...jobs, ""].join("\n") });
+      console.log("Scheduled with cron: daily run at 06:00, tick every 30 min. Log: data/agent.log");
+    }
     break;
   }
   default: console.log(readFileSyncHelp());

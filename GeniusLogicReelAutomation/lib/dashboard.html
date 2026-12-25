@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bitsnlogic Agent</title>
+<title>Genius Vision Agent</title>
 <style>
 :root{--bg:#121118;--dot:#24222e;--card:#1c1b24;--card2:#23212d;--line:#3a3747;--ink:#ecebf2;--mute:#8d8a9c;--claude:#ff7a59;--ok:#3ecf7a;--run:#ffc93c;--bad:#ff4b5c;--wait:#ffb020;--blue:#5aa2ff}
 *{box-sizing:border-box}
@@ -71,7 +71,7 @@ h1{white-space:nowrap}
 </head>
 <body>
 <header>
-  <h1><b>✳</b> Bitsnlogic Content Agent</h1>
+  <h1><b>✳</b> Genius Vision Content Agent</h1>
   <span class="pill on" id="k-br">Browser research</span>
   <span class="pill" id="k-yt">YouTube API</span>
   <span class="pill" id="k-login">YouTube login</span>
@@ -198,7 +198,7 @@ function sub(id){
     case"hooks":return `${S.hookBank.length} in bank`;
     case"strategy":return r.topic?.topic||"";
     case"script":return r.script?`${r.script.lines.length} lines · ${r.script.hookType}`:"";
-    case"factcheck":return r.factcheck?(r.factcheck.flags.length?`${r.factcheck.flags.length} flags · `:"")+`${r.factcheck.sources.length} sources`:"";
+    case"factcheck":return r.factcheck?(r.policy?`policy ${r.policy.pass?"ok":"block"} · `:"")+(r.factcheck.flags.length?`${r.factcheck.flags.length} flags · `:"")+`${r.factcheck.sources.length} sources`:"";
     case"style":return r.style?.name||"";
     case"video":return r.episode||"";
     case"framecheck":return r.videoFile?r.videoFile.split(/[\\/]/).pop():"";
@@ -250,7 +250,7 @@ function fill(id,refresh){
   const none=t=>`<div class="empty">${t}</div>`;
   switch(id){
     case"trigger":h=`<div class="k">Schedule</div><div class="item">Daily run at 06:00, tick every 30 min<br><small>Set up with: node agent.mjs schedule</small></div><div class="k">Run ${esc(r.date)}</div><div class="item">Done: ${esc(r.done.join(" → ")||"nothing yet")}</div>`;break;
-    case"research":h=`<div class="k">Mode</div><div class="item">${S.config.mode==="api"?"YouTube Data API":"Claude browsing YouTube in Chrome"}</div>`+
+    case"research":h=`<div class="k">Mode</div><div class="item">${S.config.mode==="api"||(S.config.mode==="auto"&&S.keys.youtubeKey)?"YouTube Data API":"Claude browsing YouTube in Chrome"}</div>`+
       `<div class="k">Outliers (${(r.outliers||[]).length})</div>`+((r.outliers||[]).map(o=>`<div class="item"><a href="${esc(o.url||("https://youtube.com/watch?v="+o.id))}" target="_blank">${esc(o.title)}</a><br><small>${esc(o.channel)} · ${o.views.toLocaleString()} views vs normal ${(o.channelNormal||0).toLocaleString()} · <b>${o.multiple}×</b></small></div>`).join("")||none("No outliers this run."))+
       ((r.channelsChecked||[]).length?`<div class="k">Channels checked</div>`+r.channelsChecked.map(c=>`<div class="item">${esc(c.handle)}<br><small>${c.shortsSeen} Shorts read · normal ${c.median.toLocaleString()} views</small></div>`).join(""):"")+
       ((S.discovered||[]).length?`<div class="k">Discovered channels (${S.discovered.length})</div>`+S.discovered.map(d=>`<div class="item">${esc(d.handle)}<br><small>${esc(d.why)}</small></div>`).join(""):"")+
@@ -260,7 +260,9 @@ function fill(id,refresh){
       `<div class="k">Content map (${S.contentMap.length})</div>`+["today","remix","proven","made"].flatMap(st=>S.contentMap.filter(m=>m.status===st).map(m=>`<div class="item">${esc(m.topic)} <span class="tag ${st}">${st}</span>${m.proof?`<br><small>${esc(m.proof)}</small>`:""}</div>`)).join("");break;
     case"script":h=r.script?`<div class="k">${esc(r.script.title)}</div><div class="item"><small>Hook pattern (${esc(r.script.hookType)}):</small> “${esc(r.script.hook)}”</div><div class="k">Lines</div><div class="item"><ol class="script" start="0">${r.script.lines.map(l=>`<li>${esc(l)}</li>`).join("")}</ol></div>`:none("No script yet.");break;
     case"factcheck":{const f=r.factcheck;h=f?`<div class="k">Result</div><div class="item">${f.pass||!f.flags.some(x=>x.severity==="major")?"✅ Passed":"❌ Flagged"}</div>`+(f.flags.length?`<div class="k">Flags</div>`+f.flags.map(x=>`<div class="item"><span class="tag">${esc(x.severity||"")}</span> “${esc(x.line)}”<br><small>${esc(x.problem)}</small><br>→ ${esc(x.fix)}</div>`).join(""):"")+
-      `<div class="k">Sources</div>`+f.sources.map(s=>`<div class="item"><small>${/^https?:/.test(s)?`<a href="${esc(s)}" target="_blank">${esc(s)}</a>`:esc(s)}</small></div>`).join(""):none("Not run yet.");break;}
+      `<div class="k">Sources</div>`+f.sources.map(s=>`<div class="item"><small>${/^https?:/.test(s)?`<a href="${esc(s)}" target="_blank">${esc(s)}</a>`:esc(s)}</small></div>`).join(""):none("Not run yet.");
+      if(r.policy)h+=`<div class="k">Policy</div><div class="item">${r.policy.pass?"✅ Passed":"❌ Blocked"}</div>`+(r.policy.problems||[]).map(x=>`<div class="item">${esc(x.problem)}<br>→ ${esc(x.fix)}</div>`).join("");
+      break;}
     case"style":h=r.style?`<div class="item"><b>${esc(r.style.name)}</b><br><small>flags: ${esc(JSON.stringify(r.style.flags))}</small></div>`:none("Not picked yet.");break;
     case"video":h=r.episode?`<div class="item">Episode <b>${esc(r.episode)}</b>, built in tech-shorts</div>`+(S.sheet?`<div class="k">Contact sheet</div><a href="${media(S.sheet)}&v=${S.sheetTime}" target="_blank"><img class="full" src="${media(S.sheet)}&v=${S.sheetTime}"></a>`:""):none("Not built yet.");break;
     case"framecheck":h=(r.log||[]).filter(l=>/framecheck/.test(l)).map(l=>`<div class="item"><small>${esc(l)}</small></div>`).join("")+(r.videoFile?`<div class="k">Final video</div><video class="full" controls preload="metadata" src="${media(r.videoFile)}"></video>`:none("Not rendered yet."));break;
