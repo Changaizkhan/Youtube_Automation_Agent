@@ -1,0 +1,23 @@
+{
+ "e01": {
+  "slug": "barcode-price-secret",
+  "title": "Is the price actually inside the barcode?",
+  "lines": [
+   "Same box, same stripes, but cheaper than last week. So how?",
+   "You're at the after-holiday sale, holding a box of string lights.",
+   "You slide it across the scanner. Beep. Five bucks. Last week? Ten.",
+   "First, the scanner throws light across those stripes.",
+   "Dark bars soak up most of it. White gaps bounce it back.",
+   "A sensor reads those flashes and measures which stripes are skinny or fat.",
+   "Those widths spell numbers. A typical U.S. box carries [twelve|12] digits.",
+   "They point to the company and product, plus one digit to catch misreads.",
+   "Then the register asks the store's computer, \"What does this one cost today?\"",
+   "But here's the part everybody gets wrong. The price usually isn't in there.",
+   "On most packaged goods, those stripes are just an [I D|ID] number.",
+   "So for a sale, the store changes the price in its computer. Clunk. Done.",
+   "The exception? Some weighed food, like deli meat. Its store label can include the price.",
+   "So if the sign says five and the screen says ten, speak up.",
+   "And that's how you end up holding the..."
+  ]
+ }
+}
