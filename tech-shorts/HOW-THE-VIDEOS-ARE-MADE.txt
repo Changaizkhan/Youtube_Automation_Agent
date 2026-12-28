@@ -1,0 +1,129 @@
+HOW THE VIDEOS ARE MADE  (tech-shorts, the "box world" engine)
+==============================================================
+
+PART A: READ THIS FIRST
+-----------------------
+A video = one script (src/scripts.json) + a voice + music + one drawn scene per script line.
+Everything is made by code: no stock footage, no logos, nothing downloaded per episode.
+
+READ THESE TWO FILES BEFORE YOU DRAW ANYTHING. They are the model for style and quality:
+    src/examples/example-1.tsx     light look
+    src/examples/example-2.tsx     neon + progress + chapters
+(If you were told to read "recent episodes such as e39 and e40": those files do not exist. Use the two
+examples, plus the newest files in src/ep/ if there are any.) Then skim src/kit/props.tsx and
+src/kit/basics.tsx: the comments there say what each prop is and where its x,y anchor is.
+
+ORDER OF WORK (run all commands from this folder, exactly in this form)
+  1. node scripts/phonemes.mjs eNN          how the voice will say each word; look for odd ones
+  2. node scripts/make-voice.mjs eNN        voice + real word times (default voice af_heart)
+  3. add MOODS.eNN in scripts/make-audio.mjs (new seed, twist line, a few sfx), then
+     node scripts/make-audio.mjs eNN
+  4. write src/ep/eNN.tsx                    one scene per line
+  5. register it in src/ep/index.ts
+  6. npx tsc --noEmit                        must print nothing
+  7. node scripts/sheet.mjs eNN 36           then OPEN out/review/eNN.jpg and look at every frame
+  8. fix, repeat 6 and 7 until every frame is clean
+  Later: node scripts/render.mjs eNN         makes out/eNN-slug.mp4 (the agent does this itself)
+Never change the words of the script. If step 2 is run again, run step 3 again too.
+
+THE TEN RULES OF A GOOD SCENE
+  1. One line = one idea = one picture. A viewer with the sound off should get the point.
+  2. The main prop is on screen, large, from t=0.05. Never start with an empty floor.
+     Give something scale popAt("word") only if other big things are already there.
+  3. BIG. The main prop fills 45-70% of the width. Text inside the art is 50 px or larger.
+  4. Art stays between y=230 and y=1370, x=60 and x=1020. Captions own y 1395-1655. Below that,
+     and at the far right edge, YouTube puts its own buttons.
+  5. Something changes at least every 1.5 seconds, and it changes ON a word: at("word").
+  6. Labels: at most 3 on screen, 1-3 words each. Never repeat the caption; add to it.
+  7. Labels must not cover faces, key props or each other. Check the END of the scene, when all are out.
+  8. Same object = same colour, shape and size language in the whole video. Define it once, reuse it.
+  9. Put people in it. They react: confused at the problem, shocked at the twist, happy at the end.
+ 10. The last scene leads back to the first frame (same place, same props), so the video loops.
+Vary the shots: wide with people, close-up, x-ray/inside view, side by side, a zoom on the twist.
+Change the background colour (World bg) between neighbouring scenes, but come back to a home colour.
+
+
+PART B: FILES
+-------------
+src/scripts.json            { "eNN": { slug, title, lines[] } }  written by the agent
+src/timing/eNN.json         times in seconds, written by make-voice (do not edit)
+src/ep/eNN.tsx, index.ts    episodes and their list
+src/kit/                    the shared drawing kit. Import everything from "../kit"
+src/Episode.tsx             captions, progress bar, chapters, scene changes, sound
+scripts/                    the commands above (+ lib files)
+public/voice, public/audio  voice only / final mix
+out/                        videos; out/review = contact sheets; out/upload-queue = used by the agent
+Script markup [spoken|SHOWN]: [G P S|GPS]. The voice says the left side, captions show the right side,
+at() accepts either: at("GPS"), at("G P S").
+
+
+PART C: AN EPISODE FILE
+-----------------------
+    import React from "react";
+    import timing from "../timing/e07.json";
+    import { Box, C, Camera, FLOOR, Label, Person, World, lerp, prog, useScene, type EpisodeDef } from "../kit";
+
+    const S0: React.FC = () => {
+      const { t, at, on, popAt } = useScene();
+      return <><World bg="sky" />
+        <Camera zoom={lerp(1.1, 1, prog(t, 0, 0.6))}>
+          <Box x={540} y={FLOOR} w={620} h={440} d={120} color={C.cardboard} />
+          <Label x={540} y={420} s={popAt("cheaper")} size={90} color={C.red}>-50%</Label>
+        </Camera></>;
+    };
+    // ... S1, S2, one per line
+
+    export default { id: "e07", timing, scenes: [S0, S1, { scene: S2, enter: "slide" }] } satisfies EpisodeDef;
+
+EpisodeDef flags (only when asked for): neon: true, progress: true, chapters: true.
+With chapters, also give chapterList: [[0, "The mystery"], [3, "How it works"], [9, "The twist"]]
+(first line number, name of 1-3 words). With progress or chapters keep art below y=300.
+enter: "punch" (default, small zoom), "slide", "drop", "none".
+
+useScene() gives, all in seconds from the start of the scene:
+    t                     time now              dur          length of the scene
+    at("word", nth=0)     when it is spoken    end("word")  when it ends
+    on("word", 0.4)       0 -> 1 starting at the word: movement, fades, Arrow p
+    popAt("word")         0 -> 1 with overshoot: scale of things that appear
+    said("word")          true/false: switch a mood or a colour
+at() accepts several words: at("the store's computer"). Unknown words stop with an error that lists
+the words of the line. Word after a word: at("Beep") + 0.3 is fine too.
+
+Helpers: lerp(a,b,k)  prog(t,start,dur,ease)  pop(t,start)  pulse(t,start,dur) = 0-1-0  wave(t,hz,amp)
+         shake(t,start)  rand(n,salt) = fixed random  along(points,k)  mix/lighten/darken(colour)
+Easings: inOut (default), out, inn, back, bounce, linear.
+Always animate from t. Never use Math.random, Date, CSS animation, CSS transition or setTimeout:
+frames are rendered out of order and it would flicker.
+
+The kit: World Camera At Txt Label Bubble Arrow Signal Ride Burst Check Cross Strike Dim Flash
+         Box Cube Person Phone Screen Server Counter Card Magnifier Lock Gear Bars Meter Clock Cloud Packet
+Props stand on their bottom centre (y={FLOOR}); signs, cards and round things are placed by their centre.
+Children of Box, Phone and Screen are drawn ON the front face with 0,0 at its top left corner.
+Anything missing: draw it with plain SVG (rect, path, circle) inside the episode, from boxes with a front,
+a lighter top and a darker side. If later episodes will want it, add it to src/kit/props.tsx.
+In a neon episode use C colours through the kit (Box, Label...) and white for loose lines and text.
+
+
+PART D: SOUND
+-------------
+MOODS.eNN = { seed, mood, bpm, key, twist, sfx: [[line, "word", "sound", volume?], ...] }
+All options are explained at the top of scripts/make-audio.mjs. Use 5 to 10 sfx, only where the picture
+does something. A whoosh on scene changes and a riser before the twist are automatic.
+The final mix is about -14 LUFS with the music ducked under the voice.
+Slow or fast voice: SPEED (default 1.06) and GAP (default 0.2 s) are environment variables of make-voice.
+
+
+PART E: CHECKING
+----------------
+Look at the sheet frame by frame, and ask for each one:
+  - is it empty, or is the main prop missing in the first frame of the line?
+  - is a word cut off at the edge, or are two labels on top of each other?
+  - does art touch the captions?
+  - does the picture show what the line says at that moment?
+  - are hands, heads and props joined properly?
+In doubt, look closer:
+  node scripts/sheet.mjs eNN 12 --lines=3,4         only these lines, bigger
+  node node_modules/@remotion/cli/remotion-cli.js still src/index.ts eNN-slug out/review/x.png --frame=600
+(60 frames = 1 second.)
+Typical fixes: move labels to free sky (y 280-480), make props bigger, zoom the Camera on the action,
+shorten labels, start a prop at t=0 instead of on a word.

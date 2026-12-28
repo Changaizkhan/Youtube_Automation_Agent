@@ -1,0 +1,29 @@
+{
+ "name": "tech-shorts",
+ "version": "1.0.0",
+ "private": true,
+ "type": "module",
+ "scripts": {
+  "voice": "node scripts/make-voice.mjs",
+  "audio": "node scripts/make-audio.mjs",
+  "sheet": "node scripts/sheet.mjs",
+  "render": "node scripts/render.mjs",
+  "check": "tsc --noEmit"
+ },
+ "dependencies": {
+  "@remotion/bundler": "4.0.552",
+  "@remotion/cli": "4.0.552",
+  "@remotion/renderer": "4.0.552",
+  "kokoro-js": "1.2.1",
+  "phonemizer": "1.2.1",
+  "react": "19.2.0",
+  "react-dom": "19.2.0",
+  "remotion": "4.0.552",
+  "sharp": "0.34.4"
+ },
+ "devDependencies": {
+  "@types/node": "22.18.0",
+  "@types/react": "19.2.0",
+  "typescript": "5.9.3"
+ }
+}
